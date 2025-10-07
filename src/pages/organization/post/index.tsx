@@ -8,10 +8,10 @@ import { PlusOutlined } from "@ant-design/icons";
 import { TPostCreate } from "./create";
 
 type PostRow = {
-    post_id: number;
+    id: number; // 数据库字段 id
     post_name: string;
     post_status: string;
-    post_remark?: string | null;
+    remark?: string | null;
     created_at?: string | null;
 };
 
@@ -22,8 +22,10 @@ const statusOptions = [
 ];
 
 export const TPostDashboard: React.FC = () => {
-    const { tableProps, tableQuery } = useTable<any>({
-        resource: "t_post",
+    const { tableProps, tableQuery } = useTable<PostRow>({
+        resource: "post", // 改为真实表名
+        meta: { schema: "romo_system" }, // 指定 schema
+        sorters: { initial: [{ field: "id", order: "asc" }] },
     });
 
     // 新建岗位 Drawer
@@ -32,47 +34,46 @@ export const TPostDashboard: React.FC = () => {
         drawerProps: createDrawerProps,
         show: showCreateDrawer,
         saveButtonProps: createSaveButtonProps,
-        form: createForm, // 👈 可以拿到 form 实例
+        form: createForm,
     } = useDrawerForm({
-        resource: "t_post",
+        resource: "post",
         action: "create",
         redirect: false,
         defaultFormValues: { post_status: "0" },
-        autoResetForm: true, //似乎无效
-        onMutationSuccess: () => {
-            tableQuery.refetch();
-        },
+        autoResetForm: true,
+        meta: { schema: "romo_system" },
+        onMutationSuccess: () => tableQuery.refetch(),
     });
-    // 每次打开Drawer表单时设置默认值
+
+    // 每次打开 Drawer 时设置默认值
     useEffect(() => {
         if (createDrawerProps.open) {
-            // 先重置表单
             createForm.resetFields();
-            // 再设置默认值
             createForm.setFieldsValue({ post_status: "0" });
         }
     }, [createDrawerProps.open]);
 
-    const [editing, setEditing] = useState<{ postId: number | null; field: string | null }>({
-        postId: null,
+    // 编辑状态
+    const [editing, setEditing] = useState<{ id: number | null; field: string | null }>({
+        id: null,
         field: null,
     });
     const [editingValue, setEditingValue] = useState<any>(null);
 
-    const startEdit = (postId: number, field: string, currentValue?: any) => {
-        setEditing({ postId, field });
+    const startEdit = (id: number, field: string, currentValue?: any) => {
+        setEditing({ id, field });
         setEditingValue(currentValue ?? null);
     };
 
     const cancelEdit = () => {
-        setEditing({ postId: null, field: null });
+        setEditing({ id: null, field: null });
         setEditingValue(null);
     };
 
-    const saveEdit = async (postId: number) => {
+    const saveEdit = async (id: number) => {
         const field = editing.field;
         const value = editingValue;
-        if (!postId || !field) {
+        if (id == null || !field) {
             message.error("无效的编辑上下文");
             return;
         }
@@ -80,9 +81,10 @@ export const TPostDashboard: React.FC = () => {
             const updates: any = { updated_at: new Date().toISOString() };
             updates[field] = value;
             const { error } = await supabaseClient
-                .from("t_post")
+                .schema("romo_system")
+                .from("post") // 真实表名
                 .update(updates)
-                .eq("post_id", postId);
+                .eq("id", id);
             if (error) throw error;
             message.success("保存成功");
             tableQuery?.refetch?.();
@@ -98,7 +100,7 @@ export const TPostDashboard: React.FC = () => {
             dataIndex: "post_name",
             key: "post_name",
             render: (_: any, record: PostRow) => {
-                const editingThis = editing.postId === record.post_id && editing.field === "post_name";
+                const editingThis = editing.id === record.id && editing.field === "post_name";
                 return editingThis ? (
                     <Space>
                         <Input
@@ -106,11 +108,14 @@ export const TPostDashboard: React.FC = () => {
                             value={editingValue}
                             onChange={(e) => setEditingValue(e.target.value)}
                         />
-                        <Button type="primary" onClick={() => saveEdit(record.post_id)}>保存</Button>
+                        <Button type="primary" onClick={() => saveEdit(record.id)}>保存</Button>
                         <Button onClick={cancelEdit}>取消</Button>
                     </Space>
                 ) : (
-                    <span style={{ cursor: "pointer" }} onClick={() => startEdit(record.post_id, "post_name", record.post_name)}>
+                    <span
+                        style={{ cursor: "pointer" }}
+                        onClick={() => startEdit(record.id, "post_name", record.post_name)}
+                    >
                         {record.post_name}
                     </span>
                 );
@@ -121,7 +126,7 @@ export const TPostDashboard: React.FC = () => {
             dataIndex: "post_status",
             key: "post_status",
             render: (_: any, record: PostRow) => {
-                const editingThis = editing.postId === record.post_id && editing.field === "post_status";
+                const editingThis = editing.id === record.id && editing.field === "post_status";
                 return editingThis ? (
                     <Space>
                         <Select
@@ -130,14 +135,14 @@ export const TPostDashboard: React.FC = () => {
                             onChange={(v) => setEditingValue(v)}
                             options={statusOptions}
                         />
-                        <Button type="primary" onClick={() => saveEdit(record.post_id)}>保存</Button>
+                        <Button type="primary" onClick={() => saveEdit(record.id)}>保存</Button>
                         <Button onClick={cancelEdit}>取消</Button>
                     </Space>
                 ) : (
                     <Tag
                         color={statusOptions.find(opt => opt.value === record.post_status)?.color}
                         style={{ cursor: "pointer" }}
-                        onClick={() => startEdit(record.post_id, "post_status", record.post_status)}
+                        onClick={() => startEdit(record.id, "post_status", record.post_status)}
                     >
                         {statusOptions.find(opt => opt.value === record.post_status)?.label || record.post_status}
                     </Tag>
@@ -146,10 +151,10 @@ export const TPostDashboard: React.FC = () => {
         },
         {
             title: "备注",
-            dataIndex: "post_remark",
-            key: "post_remark",
+            dataIndex: "remark",
+            key: "remark",
             render: (_: any, record: PostRow) => {
-                const editingThis = editing.postId === record.post_id && editing.field === "post_remark";
+                const editingThis = editing.id === record.id && editing.field === "remark";
                 return editingThis ? (
                     <Space>
                         <Input
@@ -157,12 +162,15 @@ export const TPostDashboard: React.FC = () => {
                             value={editingValue}
                             onChange={(e) => setEditingValue(e.target.value)}
                         />
-                        <Button type="primary" onClick={() => saveEdit(record.post_id)}>保存</Button>
+                        <Button type="primary" onClick={() => saveEdit(record.id)}>保存</Button>
                         <Button onClick={cancelEdit}>取消</Button>
                     </Space>
                 ) : (
-                    <span style={{ cursor: "pointer" }} onClick={() => startEdit(record.post_id, "post_remark", record.post_remark)}>
-                        {record.post_remark ?? <span style={{ color: "#999" }}>—</span>}
+                    <span
+                        style={{ cursor: "pointer" }}
+                        onClick={() => startEdit(record.id, "remark", record.remark)}
+                    >
+                        {record.remark ?? <span style={{ color: "#999" }}>—</span>}
                     </span>
                 );
             },
@@ -189,7 +197,7 @@ export const TPostDashboard: React.FC = () => {
         >
             <Table
                 {...(tableProps as any)}
-                rowKey="post_id"
+                rowKey="id"
                 columns={columns as any}
                 pagination={(tableProps as any).pagination}
             />

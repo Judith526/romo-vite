@@ -1,78 +1,30 @@
-数据库设计
+# 数据库设计
 
-# 命名规范
-数据库名：与系统名相同，如 user, role
+数据库（Database）
+ └─ Schema（模式）
+     ├─ 表（Table）
+     ├─ 视图（View）
+     ├─ 索引（Index）
+     ├─ 函数/存储过程
+     └─ 其他对象
 
-表名：t_ 开头，如 t_user, t_role
-如果是中间表，则可结合两个表名，如 t_user_role
+## 命名规范
+创建 schema （相当于命名空间）
+CREATE SCHEMA IF NOT EXISTS schema名称;
+
+表名：按功能命名，如 user, role；假设 schema 名称为 system，则表名为 system.user、system.role
 
 视图名：v_ 开头，如 v_userInfo
 
-字段名：表名开头，如 user_id
+字段名：主键一般都设置为id；有歧义的字段，如 name、status，则以表名开头，如 user_name、user_status
 
-外键：与原来名称相同；如果引用多个相同外键，用 $ 标记，如 resource_id$1, resource_id$2
-
-
-===
-
-
-# 用户表 t_user
-COMMENT ON TABLE t_user IS '用户表';
-COMMENT ON COLUMN t_user.user_id IS '用户ID';
-COMMENT ON COLUMN t_user.user_nickname IS '用户昵称';
-COMMENT ON COLUMN t_user.user_type IS '用户类型（00系统用户 01外部用户）';
-COMMENT ON COLUMN t_user.user_email IS '用户邮箱';
-COMMENT ON COLUMN t_user.user_phone IS '手机号码';
-COMMENT ON COLUMN t_user.user_gender IS '用户性别（0男 1女 2未知）';
-COMMENT ON COLUMN t_user.user_avatar IS '头像地址';
-COMMENT ON COLUMN t_user.user_status IS '状态（0正常 1停用 2删除）';
-COMMENT ON COLUMN t_user.user_last_login_ip IS '最后登录IP';
-COMMENT ON COLUMN t_user.user_last_login_at IS '最后登录时间';
-COMMENT ON COLUMN t_user.user_remark IS '备注';
-COMMENT ON COLUMN t_user.created_by IS '创建者';
-COMMENT ON COLUMN t_user.created_at IS '创建时间';
-COMMENT ON COLUMN t_user.updated_by IS '更新者';
-COMMENT ON COLUMN t_user.updated_at IS '更新时间';
-
-# 部门表 t_dept
-COMMENT ON TABLE t_dept IS '部门表';
-COMMENT ON COLUMN t_dept.dept_id IS '部门ID';
-COMMENT ON COLUMN t_dept.dept_parent_id IS '父部门ID';
-COMMENT ON COLUMN t_dept.dept_path IS '部门路径，ltree格式';
-COMMENT ON COLUMN t_dept.dept_name IS '部门名称';
-COMMENT ON COLUMN t_dept.dept_status IS '状态（0正常 1停用 2删除）';
-COMMENT ON COLUMN t_dept.created_by IS '创建者';
-COMMENT ON COLUMN t_dept.created_at IS '创建时间';
-COMMENT ON COLUMN t_dept.updated_by IS '更新者';
-COMMENT ON COLUMN t_dept.updated_at IS '更新时间';
-
-# 岗位表 t_post
-COMMENT ON TABLE t_post IS '岗位表';
-COMMENT ON COLUMN t_post.post_id IS '岗位ID';
-COMMENT ON COLUMN t_post.post_name IS '岗位名称';
-COMMENT ON COLUMN t_post.post_status IS '状态（0正常 1停用 2删除）';
-COMMENT ON COLUMN t_post.post_remark IS '备注';
-COMMENT ON COLUMN t_post.created_by IS '创建者';
-COMMENT ON COLUMN t_post.created_at IS '创建时间';
-COMMENT ON COLUMN t_post.updated_by IS '更新者';
-COMMENT ON COLUMN t_post.updated_at IS '更新时间';
-
-# 角色表 t_role
-COMMENT ON TABLE t_role IS '角色表';
-COMMENT ON COLUMN t_role.role_name IS '角色名称';
-COMMENT ON COLUMN t_role.role_key IS '角色权限字符串';
-COMMENT ON COLUMN t_role.role_status IS '角色状态（0正常 1停用 2删除）';
-COMMENT ON COLUMN t_role.role_remark IS '备注';
-COMMENT ON COLUMN t_role.created_by IS '创建者';
-COMMENT ON COLUMN t_role.created_at IS '创建时间';
-COMMENT ON COLUMN t_role.updated_by IS '更新者';
-COMMENT ON COLUMN t_role.updated_at IS '更新时间';
+外键：与原来名称相同；如果引用多个相同外键，用 $ 标记，如 resource_id$1, resource_id$2；若使用其他表的主键，可用表名开头，如 user_id
 
 
 ===
 
-
-# 用 Supabase CLI + migrations 管理（pnpm 环境）
+（以下方法暂未跑通）
+# 用 Supabase CLI + migrations 管理数据库（pnpm 环境）
 Supabase CLI 是官方推荐的数据库 schema 管理方式。
 你可以把每一次表结构修改、函数更新、RLS 政策等，都写成 migration 文件，和代码一起版本化。
 
@@ -95,8 +47,7 @@ pnpm dlx supabase init
 ```bash
 supabase/
  ├── config.toml
- ├── migrations/
- ├── seed.sql
+ ├── .temp
 ```
 config.toml 中记录了数据库连接信息。
 
@@ -106,48 +57,35 @@ config.toml 中记录了数据库连接信息。
 pnpm dlx supabase migration new 函数名称
 ```
 
-生成文件：
+生成sql文件，放在migrations（不存在会自动创建）下：
 ```bash
 supabase/migrations/时间_函数名称.sql
 ```
 
-编辑这个文件，写入要执行的 SQL 语句（创建函数）：
-```sql
-CREATE OR REPLACE FUNCTION public.函数名称()
-RETURNS TABLE (
-    user_id UUID,
-    user_nickname TEXT,
-    dept_id BIGINT,
-    dept_name TEXT
-) AS $$
-BEGIN
-    RETURN QUERY
-    SELECT u.user_id, u.user_nickname, d.dept_id, d.dept_name
-    FROM t_user u
-    JOIN t_user_dept ud ON u.user_id = ud.user_id
-    JOIN t_dept d ON ud.dept_id = d.dept_id
-    WHERE d.dept_path <@ (
-        SELECT dept_path
-        FROM t_dept d2
-        JOIN t_user_dept ud2 ON d2.dept_id = ud2.dept_id
-        WHERE ud2.user_id = auth.uid()
-    );
-END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
-```
+编辑这个文件，写入要执行的 SQL 语句
 
 ✅ 4️⃣ 推送到数据库
-启动本地 Supabase
+
+1. 获取 supabase 数据库 URL
+使用docker-compose本地部署的supabase，假设.env内容如下
+```yaml
+POSTGRES_PASSWORD=your-super-secret-and-long-postgres-password
+POSTGRES_DB=postgres
+POSTGRES_PORT=5432
+POSTGRES_HOST=localhost
+```
+则本地数据库连接 URL 是：
+```
+postgres://postgres:your-super-secret-and-long-postgres-password@localhost:5432/postgres
+```
+注意：这里 localhost 指宿主机，而不是容器内的 db。如果 CLI 在宿主机运行，需要用宿主机可访问的地址。
+
+2.1. 推送到本地数据库
 ```bash
-pnpm dlx supabase start
+pnpm dlx supabase db push --db-url "postgres://postgres:your-super-secret-and-long-postgres-password@localhost:5432/postgres"
 ```
 
-连接并执行：
-```bash
-pnpm dlx supabase db push
-```
-
-（可选）连接远程 Supabase 项目
+2.2. （可选）连接远程 Supabase 项目
 若你已有线上项目，执行：
 ```bash
 npx supabase link --project-ref your-project-ref

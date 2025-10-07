@@ -1,4 +1,3 @@
-// src/pages/organization/t_role/list.tsx
 import React, { useEffect, useState } from "react";
 import { List, useTable, useDrawerForm } from "@refinedev/antd";
 import { Table, Input, Tag, Space, Button, message, Select, Drawer } from "antd";
@@ -8,11 +7,11 @@ import { PlusOutlined } from "@ant-design/icons";
 import { TRoleCreate } from "./create";
 
 type RoleRow = {
-  role_id: number;
+  id: number;
   role_name: string;
   role_key: string;
   role_status: string;
-  role_remark?: string | null;
+  remark?: string | null;
   created_at?: string | null;
 };
 
@@ -23,14 +22,12 @@ const statusOptions = [
 ];
 
 export const TRoleDashboard: React.FC = () => {
-  const { tableProps, tableQuery } = useTable<any>({
-    resource: "t_role",
-    sorters: {
-        initial: [{ field: "role_id", order: "asc" }],
-    },
+  const { tableProps, tableQuery } = useTable<RoleRow>({
+    resource: "role",
+    meta: { schema: "romo_system" },
+    sorters: { initial: [{ field: "id", order: "asc" }] },
   });
 
-  // 新建角色 Drawer
   const {
     formProps: createFormProps,
     drawerProps: createDrawerProps,
@@ -38,45 +35,41 @@ export const TRoleDashboard: React.FC = () => {
     saveButtonProps: createSaveButtonProps,
     form: createForm,
   } = useDrawerForm({
-    resource: "t_role",
+    resource: "role",
     action: "create",
     redirect: false,
     defaultFormValues: { role_status: "0" },
-    autoResetForm: true,
-    onMutationSuccess: () => {
-      tableQuery.refetch();
-    },
+    meta: { schema: "romo_system" },
+    onMutationSuccess: () => tableQuery.refetch(),
   });
-  // 每次打开Drawer表单时设置默认值
+
   useEffect(() => {
     if (createDrawerProps.open) {
-      // 先重置表单
       createForm.resetFields();
-      // 再设置默认值
       createForm.setFieldsValue({ role_status: "0" });
     }
   }, [createDrawerProps.open]);
 
-  const [editing, setEditing] = useState<{ roleId: number | null; field: string | null }>({
-    roleId: null,
+  const [editing, setEditing] = useState<{ id: number | null; field: string | null }>({
+    id: null,
     field: null,
   });
   const [editingValue, setEditingValue] = useState<any>(null);
 
-  const startEdit = (roleId: number, field: string, currentValue?: any) => {
-    setEditing({ roleId, field });
+  const startEdit = (id: number, field: string, currentValue?: any) => {
+    setEditing({ id, field });
     setEditingValue(currentValue ?? null);
   };
 
   const cancelEdit = () => {
-    setEditing({ roleId: null, field: null });
+    setEditing({ id: null, field: null });
     setEditingValue(null);
   };
 
-  const saveEdit = async (roleId: number) => {
+  const saveEdit = async (id: number) => {
     const field = editing.field;
     const value = editingValue;
-    if (!roleId || !field) {
+    if (!id || !field) {
       message.error("无效的编辑上下文");
       return;
     }
@@ -84,9 +77,9 @@ export const TRoleDashboard: React.FC = () => {
       const updates: any = { updated_at: new Date().toISOString() };
       updates[field] = value;
       const { error } = await supabaseClient
-        .from("t_role")
+        .from("role")
         .update(updates)
-        .eq("role_id", roleId);
+        .eq("id", id);
       if (error) throw error;
       message.success("保存成功");
       tableQuery?.refetch?.();
@@ -102,19 +95,15 @@ export const TRoleDashboard: React.FC = () => {
       dataIndex: "role_name",
       key: "role_name",
       render: (_: any, record: RoleRow) => {
-        const editingThis = editing.roleId === record.role_id && editing.field === "role_name";
+        const editingThis = editing.id === record.id && editing.field === "role_name";
         return editingThis ? (
           <Space>
-            <Input
-              style={{ minWidth: 180 }}
-              value={editingValue}
-              onChange={(e) => setEditingValue(e.target.value)}
-            />
-            <Button type="primary" onClick={() => saveEdit(record.role_id)}>保存</Button>
+            <Input style={{ minWidth: 180 }} value={editingValue} onChange={(e) => setEditingValue(e.target.value)} />
+            <Button type="primary" onClick={() => saveEdit(record.id)}>保存</Button>
             <Button onClick={cancelEdit}>取消</Button>
           </Space>
         ) : (
-          <span style={{ cursor: "pointer" }} onClick={() => startEdit(record.role_id, "role_name", record.role_name)}>
+          <span style={{ cursor: "pointer" }} onClick={() => startEdit(record.id, "role_name", record.role_name)}>
             {record.role_name}
           </span>
         );
@@ -125,19 +114,15 @@ export const TRoleDashboard: React.FC = () => {
       dataIndex: "role_key",
       key: "role_key",
       render: (_: any, record: RoleRow) => {
-        const editingThis = editing.roleId === record.role_id && editing.field === "role_key";
+        const editingThis = editing.id === record.id && editing.field === "role_key";
         return editingThis ? (
           <Space>
-            <Input
-              style={{ minWidth: 180 }}
-              value={editingValue}
-              onChange={(e) => setEditingValue(e.target.value)}
-            />
-            <Button type="primary" onClick={() => saveEdit(record.role_id)}>保存</Button>
+            <Input style={{ minWidth: 180 }} value={editingValue} onChange={(e) => setEditingValue(e.target.value)} />
+            <Button type="primary" onClick={() => saveEdit(record.id)}>保存</Button>
             <Button onClick={cancelEdit}>取消</Button>
           </Space>
         ) : (
-          <span style={{ cursor: "pointer" }} onClick={() => startEdit(record.role_id, "role_key", record.role_key)}>
+          <span style={{ cursor: "pointer" }} onClick={() => startEdit(record.id, "role_key", record.role_key)}>
             {record.role_key}
           </span>
         );
@@ -148,7 +133,7 @@ export const TRoleDashboard: React.FC = () => {
       dataIndex: "role_status",
       key: "role_status",
       render: (_: any, record: RoleRow) => {
-        const editingThis = editing.roleId === record.role_id && editing.field === "role_status";
+        const editingThis = editing.id === record.id && editing.field === "role_status";
         return editingThis ? (
           <Space>
             <Select
@@ -157,14 +142,14 @@ export const TRoleDashboard: React.FC = () => {
               onChange={(v) => setEditingValue(v)}
               options={statusOptions}
             />
-            <Button type="primary" onClick={() => saveEdit(record.role_id)}>保存</Button>
+            <Button type="primary" onClick={() => saveEdit(record.id)}>保存</Button>
             <Button onClick={cancelEdit}>取消</Button>
           </Space>
         ) : (
           <Tag
             color={statusOptions.find(opt => opt.value === record.role_status)?.color}
             style={{ cursor: "pointer" }}
-            onClick={() => startEdit(record.role_id, "role_status", record.role_status)}
+            onClick={() => startEdit(record.id, "role_status", record.role_status)}
           >
             {statusOptions.find(opt => opt.value === record.role_status)?.label || record.role_status}
           </Tag>
@@ -173,23 +158,19 @@ export const TRoleDashboard: React.FC = () => {
     },
     {
       title: "备注",
-      dataIndex: "role_remark",
-      key: "role_remark",
+      dataIndex: "remark",
+      key: "remark",
       render: (_: any, record: RoleRow) => {
-        const editingThis = editing.roleId === record.role_id && editing.field === "role_remark";
+        const editingThis = editing.id === record.id && editing.field === "remark";
         return editingThis ? (
           <Space>
-            <Input
-              style={{ minWidth: 220 }}
-              value={editingValue}
-              onChange={(e) => setEditingValue(e.target.value)}
-            />
-            <Button type="primary" onClick={() => saveEdit(record.role_id)}>保存</Button>
+            <Input style={{ minWidth: 220 }} value={editingValue} onChange={(e) => setEditingValue(e.target.value)} />
+            <Button type="primary" onClick={() => saveEdit(record.id)}>保存</Button>
             <Button onClick={cancelEdit}>取消</Button>
           </Space>
         ) : (
-          <span style={{ cursor: "pointer" }} onClick={() => startEdit(record.role_id, "role_remark", record.role_remark)}>
-            {record.role_remark ?? <span style={{ color: "#999" }}>—</span>}
+          <span style={{ cursor: "pointer" }} onClick={() => startEdit(record.id, "remark", record.remark)}>
+            {record.remark ?? <span style={{ color: "#999" }}>—</span>}
           </span>
         );
       },
@@ -205,18 +186,14 @@ export const TRoleDashboard: React.FC = () => {
   return (
     <List
       headerButtons={
-        <Button
-          type="primary"
-          icon={<PlusOutlined />}
-          onClick={() => showCreateDrawer()}
-        >
+        <Button type="primary" icon={<PlusOutlined />} onClick={() => showCreateDrawer()}>
           新建角色
         </Button>
       }
     >
       <Table
         {...(tableProps as any)}
-        rowKey="role_id"
+        rowKey="id"
         columns={columns as any}
         pagination={(tableProps as any).pagination}
       />

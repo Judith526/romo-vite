@@ -10,6 +10,12 @@
 // delete from auth.identities where user_id not in (select id from auth.users);
 // delete from auth.sessions where user_id not in (select id from auth.users);
 
+// 注意：需要在supabase的 SQL编辑器中执行以下SQL，授予 supabase_auth_admin 访问 public.t_user 的权限
+// 为批量注册用户的脚本开放权限（因为 t_user 关联 auth.users，而 supabase_auth_admin 只能操作 auth.users，此时激活触发器但需要访问 public.t_user）
+// 允许 supabase_auth_admin 访问 <自定义schema>
+// GRANT USAGE ON SCHEMA <自定义schema> TO supabase_auth_admin;
+// 允许 supabase_auth_admin 对 <自定义schema.自定义数据表> 的增删改查
+// GRANT INSERT, SELECT, UPDATE, DELETE ON TABLE <自定义schema.自定义数据表> TO supabase_auth_admin;
 
 // 批量注册用户脚本
 import 'dotenv/config'; // 需要 pnpm add dotenv -D(-D 表示仅开发环境安装)

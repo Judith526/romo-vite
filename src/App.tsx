@@ -1,21 +1,11 @@
 import { BrowserRouter, Route, Routes, Outlet, Navigate } from "react-router";
-import {
-  Refine,
-  Authenticated,
-} from "@refinedev/core";
-import routerProvider, {
-  NavigateToResource,
-  CatchAllNavigate,
-  UnsavedChangesNotifier,
-  DocumentTitleHandler,
-} from "@refinedev/react-router";
+import { Refine, Authenticated, } from "@refinedev/core";
+import routerProvider, { NavigateToResource, CatchAllNavigate, UnsavedChangesNotifier, DocumentTitleHandler, } from "@refinedev/react-router";
 import { DevtoolsPanel, DevtoolsProvider } from "@refinedev/devtools";
 import { RefineKbar, RefineKbarProvider } from "@refinedev/kbar";
 
-import { dataProvider, liveProvider } from "@refinedev/supabase";
-
+// 前端样式
 import {
-  // AuthPage,
   ErrorComponent,
   useNotificationProvider,
   // ThemedLayout,
@@ -26,17 +16,17 @@ import "@refinedev/antd/dist/reset.css";
 import { App as AntdApp, ConfigProvider } from "antd";
 import { GithubOutlined, AppstoreOutlined } from "@ant-design/icons";
 
+import { ColorModeContextProvider } from "./contexts/color-mode";
+import { ThemedLayout,ThemedHeader,ThemedSider,ThemedTitle, } from "./components/layout";
+
+// supabase 后端服务
+import { dataProvider, liveProvider } from "@refinedev/supabase";
 import { supabaseClient } from "./utility";
 import { AuthPage } from "./pages/auth";
 import authProvider from "./provider/authProvider";
 
-import { ColorModeContextProvider } from "./contexts/color-mode";
-import { ThemedLayout,ThemedHeader,ThemedSider,ThemedTitle, } from "./components/layout";
-
-import { TUserDashboard } from "./pages/organization/t_user";
-import { TDeptDashboard } from "./pages/organization/t_dept";
-import { TRoleDashboard } from "./pages/organization/t_role";
-import { TPostDashboard } from "./pages/organization/t_post";
+//自定义功能
+import { TUserDashboard, TDeptDashboard, TRoleDashboard, TPostDashboard } from "./pages/organization";
 
 function App() {
   return (
@@ -77,76 +67,36 @@ function App() {
                     icon: <img src="/Volcano-logo.ico" alt="logo" style={{ width: "1.5em", }} />
                   },
                 }}
-                resources={[{
-                  name: "organization",
-                  meta: {
-                    label: "组织管理",
-                  },
-                }, {
-                  name: "t_user",
-                  list: "/organization/t_user",
-                  meta: {
-                    label: "用户管理",
-                    parent: "organization",
-                  },
-                }, {
-                  name: "t_dept",
-                  list: "/organization/t_dept",
-                  meta: {
-                    label: "部门管理",
-                    parent: "organization",
-                    idField: "dept_id",
-                  },
-                }, {
-                  name: "t_post",
-                  list: "/organization/t_post",
-                  create: "/organization/t_post/create",
-                  edit: "/organization/t_post/edit/:id",
-                  show: "/organization/t_post/show/:id",
-                  meta: {
-                    label: "岗位管理",
-                    parent: "organization",
-                  },
-                }, {
-                  name: "t_role",
-                  list: "/organization/t_role",
-                  create: "/organization/t_role/create",
-                  edit: "/organization/t_role/edit/:id",
-                  show: "/organization/t_role/show/:id",
-                  meta: {
-                    label: "权限管理",
-                    parent: "organization",
-                  },
-                }]}
+                resources={[
+                  { name: "organization", meta: { label: "组织管理", }, }, 
+                  { name: "romo_sys_user", list: "/organization/user", meta: { label: "用户管理", parent: "organization", }, }, 
+                  { name: "romo_sys_dept", list: "/organization/dept", meta: { label: "部门管理", parent: "organization", }, }, 
+                  { name: "romo_sys_post", list: "/organization/post", meta: { label: "岗位管理", parent: "organization", }, }, 
+                  { name: "romo_sys_role", list: "/organization/role", meta: { label: "权限管理", parent: "organization", }, }
+                ]}
               >
                 <Routes>
                   <Route
                     element={
-                      <Authenticated
-                        key="authenticated-routes"
-                        fallback={<CatchAllNavigate to="/login" />}
-                      >
+                      <Authenticated key="authenticated-routes" fallback={<CatchAllNavigate to="/login" />} >
                         <ThemedLayout Header={ThemedHeader} Sider={ThemedSider} Title={ThemedTitle}>
                           <Outlet />
                         </ThemedLayout>
                       </Authenticated>
                     }
                   >
-                    <Route
-                      index
-                      element={<NavigateToResource resource="t_user" />}
-                    />
+                    <Route index element={<NavigateToResource resource="romo_sys_user" />} />
 
-                    <Route path="/organization/t_user">
+                    <Route path="/organization/user">
                       <Route index element={<TUserDashboard />} />
                     </Route>
-                    <Route path="/organization/t_dept">
+                    <Route path="/organization/dept">
                       <Route index element={<TDeptDashboard />} />
                     </Route>
-                    <Route path="/organization/t_role">
+                    <Route path="/organization/role">
                       <Route index element={<TRoleDashboard />} />
                     </Route>
-                    <Route path="/organization/t_post">
+                    <Route path="/organization/post">
                       <Route index element={<TPostDashboard />} />
                     </Route>
                   </Route>
@@ -167,7 +117,7 @@ function App() {
                           rememberMe={false}
                           formProps={{
                             initialValues: {
-                              email: "123456@test.com",
+                              email: "user1@example.com",
                               password: "123456",
                             },
                           }}
@@ -175,14 +125,8 @@ function App() {
                       }
                     />
                     <Route path="/register" element={<AuthPage type="register" />} />
-                    <Route
-                      path="/forgot-password"
-                      element={<AuthPage type="forgotPassword" />}
-                    />
-                    <Route
-                      path="/update-password"
-                      element={<AuthPage type="updatePassword" />}
-                    />
+                    <Route path="/forgot-password" element={<AuthPage type="forgotPassword" />} />
+                    <Route path="/update-password" element={<AuthPage type="updatePassword" />} />
                   </Route>
 
                   <Route

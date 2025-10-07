@@ -7,36 +7,29 @@ const statusOptions = [
     { value: "2", label: "删除" },
 ];
 
-export const TRoleCreate: React.FC<{
+export const TPostCreate: React.FC<{
     formProps: any;
     saveButtonProps: any;
 }> = ({ formProps, saveButtonProps }) => {
     return (
         <Form {...formProps} layout="vertical">
             <Form.Item
-                label="角色名称"
-                name="role_name"
-                rules={[{ required: true, message: "请输入角色名称" }]}
+                label="岗位名称"
+                name="post_name"
+                rules={[{ required: true, message: "请输入岗位名称" }]}
             >
-                <Input placeholder="请输入角色名称" />
-            </Form.Item>
-            <Form.Item
-                label="权限标识"
-                name="role_key"
-                rules={[{ required: true, message: "请输入权限标识" }]}
-            >
-                <Input placeholder="请输入权限标识" />
+                <Input placeholder="请输入岗位名称" />
             </Form.Item>
             <Form.Item
                 label="状态"
-                name="role_status"
+                name="post_status"
                 rules={[{ required: true, message: "请选择状态" }]}
             >
                 <Select options={statusOptions} placeholder="请选择状态" />
             </Form.Item>
             <Form.Item
                 label="备注"
-                name="role_remark"
+                name="remark"
             >
                 <Input.TextArea placeholder="请输入备注" />
             </Form.Item>

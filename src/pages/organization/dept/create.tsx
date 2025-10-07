@@ -13,12 +13,15 @@ export const TDeptCreate: React.FC<{
     formProps: any;
     saveButtonProps: any;
 }> = ({ formProps, saveButtonProps }) => {
-    // 在 create 组件内部获取父部门选项
+    // 获取父部门选项
     const { selectProps } = useSelect({
-        resource: "t_dept",
+        resource: "dept",
         optionLabel: "dept_name",
-        optionValue: "dept_id",
-        meta: { fields: ["dept_id", "dept_name", "dept_parent_id"] },
+        optionValue: "id",
+        meta: {
+            schema: "romo_system",
+            fields: ["id", "dept_name", "parent_id"],
+        },
     });
 
     // 构建树形数据
@@ -29,8 +32,8 @@ export const TDeptCreate: React.FC<{
             map[item.value] = { title: item.label, value: item.value, key: item.value, children: [] };
         });
         items.forEach((item) => {
-            if (item.dept_parent_id && item.dept_parent_id !== 0 && map[item.dept_parent_id]) {
-                map[item.dept_parent_id].children!.push(map[item.value]);
+            if (item.parent_id && item.parent_id !== 0 && map[item.parent_id]) {
+                map[item.parent_id].children!.push(map[item.value]);
             } else {
                 tree.push(map[item.value]);
             }
@@ -42,7 +45,7 @@ export const TDeptCreate: React.FC<{
         (selectProps.options || []).map((opt: any) => ({
             label: opt.label as string,
             value: opt.value as number,
-            dept_parent_id: opt.dept_parent_id || 0,
+            parent_id: opt.parent_id || 0,
         }))
     );
 
@@ -55,7 +58,7 @@ export const TDeptCreate: React.FC<{
             >
                 <Input placeholder="请输入部门名称" />
             </Form.Item>
-            <Form.Item label="上级部门" name="dept_parent_id">
+            <Form.Item label="上级部门" name="parent_id">
                 <TreeSelect
                     treeData={treeData}
                     placeholder="请选择上级部门"
