@@ -15,7 +15,11 @@
     "noUnusedLocals": false,
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true,
-    "noUncheckedSideEffectImports": true
+    "noUncheckedSideEffectImports": true,
+    "baseUrl": "src", // 让 "src" 成为根路径
+    "paths": {
+      "@/*": ["*"] // 让 "@/hooks" 指向 "src/hooks"
+    }
   },
   "include": ["src"]
 }

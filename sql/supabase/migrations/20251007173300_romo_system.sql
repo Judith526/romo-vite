@@ -4,16 +4,8 @@
 CREATE SCHEMA IF NOT EXISTS romo_system;
 
 -- 注意：supabase 的 PGRST_DB_SCHEMAS 环境变量需要包含该 schema 名，否则 API 访问不到
--- 赋予 已登录 角色对 romo_system schema 的访问权限
-GRANT USAGE ON SCHEMA romo_system TO authenticated;
-GRANT INSERT, SELECT, UPDATE, DELETE ON ALL TABLES IN SCHEMA romo_system TO authenticated;
--- 授权 authenticated 用户使用该 schema 的 sequence
-GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA romo_system TO authenticated;
--- 并允许其使用 nextval() 生成 ID
-GRANT UPDATE ON ALL SEQUENCES IN SCHEMA romo_system TO authenticated;
--- 为未来新建的 sequence 也自动赋权（非常关键）
-ALTER DEFAULT PRIVILEGES IN SCHEMA romo_system
-GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO authenticated;
+-- 修改.env文件后需要 docker compose up -d --force-recreate 重新创建容器
+-- 放在最后，等表格创建完毕后再执行
 
 -- =====================
 -- 启用 ltree 扩展（部门路径）
@@ -74,6 +66,21 @@ WHERE NOT EXISTS (
     SELECT 1 FROM romo_system.user t WHERE t.id = u.id
 );
 
+-- 创建函数：判断当前用户是否拥有 role_key = 'admin'
+CREATE OR REPLACE FUNCTION romo_system.is_admin(p_user_id UUID)
+RETURNS BOOLEAN
+LANGUAGE sql
+AS $$
+    SELECT EXISTS (
+        SELECT 1
+        FROM romo_system.user_role ur
+        JOIN romo_system.role r ON ur.role_id = r.id
+        WHERE ur.user_id = p_user_id
+          AND r.role_key = 'admin'
+          AND r.role_status <> '2'  -- 排除逻辑删除的角色
+    );
+$$;
+
 --- 创建触发器函数，在 auth.users 插入新用户时同步到 romo_system.user
 CREATE OR REPLACE FUNCTION public.handle_new_user()
 RETURNS trigger
@@ -132,6 +139,12 @@ COMMENT ON COLUMN romo_system.dept.updated_at IS '更新时间';
 -- 索引
 CREATE INDEX IF NOT EXISTS idx_dept_parent_id ON romo_system.dept(parent_id);
 CREATE INDEX IF NOT EXISTS idx_dept_path_gist ON romo_system.dept USING GIST(dept_path);
+-- 启用 RLS
+ALTER TABLE romo_system.dept ENABLE ROW LEVEL SECURITY;
+-- 默认策略：仅返回未删除的记录
+CREATE POLICY "select_active_depts" ON romo_system.dept FOR SELECT USING (dept_status <> '2');
+-- 管理员策略：允许 admin 角色查看所有记录（包括已删除的）
+CREATE POLICY "admin_can_view_all_depts" ON romo_system.dept FOR SELECT USING ( auth.jwt() ->> 'role' = 'admin' );
 
 -- =====================
 -- 用户-部门关联表 user_dept
@@ -143,7 +156,10 @@ CREATE TABLE IF NOT EXISTS romo_system.user_dept (
     del_flag CHAR(1) DEFAULT '0',
     created_at TIMESTAMPTZ DEFAULT now(),
     updated_at TIMESTAMPTZ DEFAULT now(),
-    UNIQUE(user_id, dept_id)
+    UNIQUE(user_id, dept_id),
+    -- 添加外键约束，级联删除
+    CONSTRAINT fk_user_dept_user FOREIGN KEY (user_id) REFERENCES romo_system.user(id) ON DELETE CASCADE,
+    CONSTRAINT fk_user_dept_dept FOREIGN KEY (dept_id) REFERENCES romo_system.dept(id) ON DELETE CASCADE
 );
 -- 注释
 COMMENT ON TABLE romo_system.user_dept IS '用户-部门关联表';
@@ -224,6 +240,17 @@ COMMENT ON COLUMN romo_system.post.created_by IS '创建者';
 COMMENT ON COLUMN romo_system.post.created_at IS '创建时间';
 COMMENT ON COLUMN romo_system.post.updated_by IS '更新者';
 COMMENT ON COLUMN romo_system.post.updated_at IS '更新时间';
+-- 启用 RLS
+ALTER TABLE romo_system.post ENABLE ROW LEVEL SECURITY;
+-- 默认策略：仅返回未删除的记录
+CREATE POLICY "select_active_posts" ON romo_system.post FOR SELECT USING (post_status <> '2');
+-- 管理员策略：允许 admin 角色查看所有记录（包括已删除的）
+DROP POLICY IF EXISTS admin_can_view_all_posts ON romo_system.post;
+CREATE POLICY "admin_can_view_all_posts" ON romo_system.post FOR SELECT USING ( romo_system.is_admin(auth.uid()) );
+DROP POLICY IF EXISTS admin_can_update_all_posts ON romo_system.post;
+CREATE POLICY "admin_can_update_all_posts" ON romo_system.post FOR UPDATE USING ( romo_system.is_admin(auth.uid()) );
+DROP POLICY IF EXISTS admin_can_create_all_posts ON romo_system.post;
+CREATE POLICY "admin_can_create_all_posts" ON romo_system.post FOR INSERT WITH CHECK ( romo_system.is_admin(auth.uid()) );
 
 -- =====================
 -- 用户-岗位关联表 user_post
@@ -236,6 +263,9 @@ CREATE TABLE IF NOT EXISTS romo_system.user_post (
     created_at TIMESTAMPTZ DEFAULT now(),
     updated_at TIMESTAMPTZ DEFAULT now(),
     UNIQUE(user_id, post_id)
+    -- 添加外键约束，级联删除
+    CONSTRAINT fk_user_post_user FOREIGN KEY (user_id) REFERENCES romo_system.user(id) ON DELETE CASCADE,
+    CONSTRAINT fk_user_post_post FOREIGN KEY (post_id) REFERENCES romo_system.post(id) ON DELETE CASCADE
 );
 -- 注释
 COMMENT ON TABLE romo_system.user_post IS '用户-岗位关联表';
@@ -276,6 +306,12 @@ COMMENT ON COLUMN romo_system.role.updated_by IS '更新者';
 COMMENT ON COLUMN romo_system.role.updated_at IS '更新时间';
 -- 索引
 CREATE INDEX IF NOT EXISTS idx_role_key ON romo_system.role(role_key);
+-- 启用 RLS
+ALTER TABLE romo_system.role ENABLE ROW LEVEL SECURITY;
+-- 默认策略：仅返回未删除的记录
+CREATE POLICY "select_active_roles" ON romo_system.role FOR SELECT USING (role_status <> '2');
+-- 管理员策略：允许 admin 角色查看所有记录（包括已删除的）
+CREATE POLICY "admin_can_view_all_roles" ON romo_system.role FOR SELECT USING ( auth.jwt() ->> 'role' = 'admin' );
 
 -- =====================
 -- 用户-角色关联表 user_role
@@ -288,6 +324,9 @@ CREATE TABLE IF NOT EXISTS romo_system.user_role (
     created_at TIMESTAMPTZ DEFAULT now(),
     updated_at TIMESTAMPTZ DEFAULT now(),
     UNIQUE(user_id, role_id)
+    -- 添加外键约束，级联删除
+    CONSTRAINT fk_user_role_user FOREIGN KEY (user_id) REFERENCES romo_system.user(id) ON DELETE CASCADE,
+    CONSTRAINT fk_user_role_role FOREIGN KEY (role_id) REFERENCES romo_system.role(id) ON DELETE CASCADE
 );
 -- 注释
 COMMENT ON TABLE romo_system.user_role IS '用户-角色关联表';
@@ -299,3 +338,18 @@ COMMENT ON COLUMN romo_system.user_role.updated_at IS '更新时间';
 -- 索引
 CREATE INDEX IF NOT EXISTS idx_user_role_user_id ON romo_system.user_role(user_id);
 CREATE INDEX IF NOT EXISTS idx_user_role_role_id ON romo_system.user_role(role_id);
+
+
+-- =====================
+-- 赋权操作
+-- =====================
+-- 赋予 已登录 角色对 romo_system schema 的访问权限
+GRANT USAGE ON SCHEMA romo_system TO authenticated;
+GRANT INSERT, SELECT, UPDATE, DELETE ON ALL TABLES IN SCHEMA romo_system TO authenticated;
+-- 授权 authenticated 用户使用该 schema 的 sequence
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA romo_system TO authenticated;
+-- 并允许其使用 nextval() 生成 ID
+GRANT UPDATE ON ALL SEQUENCES IN SCHEMA romo_system TO authenticated;
+-- 为未来新建的 sequence 也自动赋权（非常关键）
+ALTER DEFAULT PRIVILEGES IN SCHEMA romo_system
+GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO authenticated;

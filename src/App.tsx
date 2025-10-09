@@ -26,7 +26,8 @@ import { AuthPage } from "./pages/auth";
 import authProvider from "./provider/authProvider";
 
 //自定义功能
-import { TUserDashboard, TDeptDashboard, TRoleDashboard, TPostDashboard } from "./pages/organization";
+import { TUserDashboard, TDeptDashboard, TRoleDashboard, TPostDashboard } from "./pages/romo_system";
+import { TAssetDashboard } from "./pages/romo_dafen";
 
 function App() {
   return (
@@ -69,10 +70,12 @@ function App() {
                 }}
                 resources={[
                   { name: "organization", meta: { label: "组织管理", }, }, 
-                  { name: "romo_sys_user", list: "/organization/user", meta: { label: "用户管理", parent: "organization", }, }, 
-                  { name: "romo_sys_dept", list: "/organization/dept", meta: { label: "部门管理", parent: "organization", }, }, 
-                  { name: "romo_sys_post", list: "/organization/post", meta: { label: "岗位管理", parent: "organization", }, }, 
-                  { name: "romo_sys_role", list: "/organization/role", meta: { label: "权限管理", parent: "organization", }, }
+                  { name: "romo_sys_user", list: "/romo_system/user", meta: { label: "用户管理", parent: "organization", }, }, 
+                  { name: "romo_sys_dept", list: "/romo_system/dept", meta: { label: "部门管理", parent: "organization", }, }, 
+                  { name: "romo_sys_post", list: "/romo_system/post", meta: { label: "岗位管理", parent: "organization", }, }, 
+                  { name: "romo_sys_role", list: "/romo_system/role", meta: { label: "权限管理", parent: "organization", }, },
+                  { name: "romo_dafen", meta: { label: "打粉管理", }, },
+                  { name: "romo_dafen_asset", list: "/romo_dafen/asset", meta: { label: "资产管理", parent: "romo_dafen", }, },
                 ]}
               >
                 <Routes>
@@ -87,17 +90,21 @@ function App() {
                   >
                     <Route index element={<NavigateToResource resource="romo_sys_user" />} />
 
-                    <Route path="/organization/user">
+                    <Route path="/romo_system/user">
                       <Route index element={<TUserDashboard />} />
                     </Route>
-                    <Route path="/organization/dept">
+                    <Route path="/romo_system/dept">
                       <Route index element={<TDeptDashboard />} />
                     </Route>
-                    <Route path="/organization/role">
+                    <Route path="/romo_system/role">
                       <Route index element={<TRoleDashboard />} />
                     </Route>
-                    <Route path="/organization/post">
+                    <Route path="/romo_system/post">
                       <Route index element={<TPostDashboard />} />
+                    </Route>
+
+                    <Route path="/romo_dafen/asset">
+                      <Route index element={<TAssetDashboard />} />
                     </Route>
                   </Route>
 

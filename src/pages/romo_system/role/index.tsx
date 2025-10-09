@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from "react";
 import { List, useTable, useDrawerForm } from "@refinedev/antd";
-import { Table, Input, Tag, Space, Button, message, Select, Drawer } from "antd";
+import { Table, Input, Tag, Space, Button, message, Select, Drawer, Popconfirm } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { supabaseClient } from "../../../utility";
-import { PlusOutlined } from "@ant-design/icons";
+import { DeleteOutlined, PlusOutlined } from "@ant-design/icons";
 import { TRoleCreate } from "./create";
+import { useIsAdmin } from "@/hooks/useIsAdmin";
 
 type RoleRow = {
   id: number;
@@ -22,6 +23,8 @@ const statusOptions = [
 ];
 
 export const TRoleDashboard: React.FC = () => {
+  const { isAdmin } = useIsAdmin();
+
   const { tableProps, tableQuery } = useTable<RoleRow>({
     resource: "role",
     meta: { schema: "romo_system" },
@@ -77,6 +80,7 @@ export const TRoleDashboard: React.FC = () => {
       const updates: any = { updated_at: new Date().toISOString() };
       updates[field] = value;
       const { error } = await supabaseClient
+        .schema("romo_system")
         .from("role")
         .update(updates)
         .eq("id", id);
@@ -87,6 +91,39 @@ export const TRoleDashboard: React.FC = () => {
     } catch (err: any) {
       message.error(String(err?.message || "保存失败"));
     }
+  };
+
+  // 逻辑删除
+  const handleDelete = async (id: number) => {
+    try {
+      const { error } = await supabaseClient.schema("romo_system").from("role").update({ role_status: "2", updated_at: new Date().toISOString() }).eq("id", id);
+      if (error) throw error;
+      message.success("删除成功");
+      tableQuery?.refetch?.();
+    } catch (err: any) {
+      message.error(err.message || "删除失败");
+    }
+  };
+
+  // 定义操作列生成函数
+  const getActionColumn = (record: RoleRow) => {
+    const actions: React.ReactNode[] = [];
+
+    // 删除按钮，仅管理员可见
+    if (isAdmin) {
+      actions.push(
+        <Popconfirm title="确定删除吗？" onConfirm={() => handleDelete(record.id)} key="delete">
+          <Button danger type="link" icon={<DeleteOutlined />}>
+            删除
+          </Button>
+        </Popconfirm>
+      );
+    }
+
+    // 如果没有任何按钮可显示，返回 null
+    if (actions.length === 0) return null;
+
+    return <Space>{actions}</Space>;
   };
 
   const columns: ColumnsType<RoleRow> = [
@@ -181,6 +218,13 @@ export const TRoleDashboard: React.FC = () => {
       key: "created_at",
       render: (val: string) => val ? new Date(val).toLocaleString() : "—",
     },
+    // 仅当至少有一行操作列不为空时，才添加操作列
+    ...(tableProps?.dataSource?.some(record => getActionColumn(record) !== null) ? [
+        {
+          title: "操作",
+          key: "action",
+          render: (_: any, record: RoleRow) => getActionColumn(record),
+        }, ] : []),
   ];
 
   return (
