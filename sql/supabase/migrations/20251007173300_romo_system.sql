@@ -142,9 +142,15 @@ CREATE INDEX IF NOT EXISTS idx_dept_path_gist ON romo_system.dept USING GIST(dep
 -- 启用 RLS
 ALTER TABLE romo_system.dept ENABLE ROW LEVEL SECURITY;
 -- 默认策略：仅返回未删除的记录
+DROP POLICY IF EXISTS select_active_depts ON romo_system.dept;
 CREATE POLICY "select_active_depts" ON romo_system.dept FOR SELECT USING (dept_status <> '2');
--- 管理员策略：允许 admin 角色查看所有记录（包括已删除的）
-CREATE POLICY "admin_can_view_all_depts" ON romo_system.dept FOR SELECT USING ( auth.jwt() ->> 'role' = 'admin' );
+-- 管理员策略：允许 admin 角色对所有记录（包括已删除的）进行查看、更新和创建
+DROP POLICY IF EXISTS admin_can_view_all_depts ON romo_system.dept;
+CREATE POLICY "admin_can_view_all_depts" ON romo_system.dept FOR SELECT USING ( romo_system.is_admin(auth.uid()) );
+DROP POLICY IF EXISTS admin_can_update_all_depts ON romo_system.dept;
+CREATE POLICY "admin_can_update_all_depts" ON romo_system.dept FOR UPDATE USING ( romo_system.is_admin(auth.uid()) );
+DROP POLICY IF EXISTS admin_can_create_all_depts ON romo_system.dept;
+CREATE POLICY "admin_can_create_all_depts" ON romo_system.dept FOR INSERT WITH CHECK ( romo_system.is_admin(auth.uid()) );
 
 -- =====================
 -- 用户-部门关联表 user_dept
@@ -243,8 +249,9 @@ COMMENT ON COLUMN romo_system.post.updated_at IS '更新时间';
 -- 启用 RLS
 ALTER TABLE romo_system.post ENABLE ROW LEVEL SECURITY;
 -- 默认策略：仅返回未删除的记录
+DROP POLICY IF EXISTS select_active_posts ON romo_system.post;
 CREATE POLICY "select_active_posts" ON romo_system.post FOR SELECT USING (post_status <> '2');
--- 管理员策略：允许 admin 角色查看所有记录（包括已删除的）
+-- 管理员策略：允许 admin 角色对所有记录（包括已删除的）进行查看、更新和创建
 DROP POLICY IF EXISTS admin_can_view_all_posts ON romo_system.post;
 CREATE POLICY "admin_can_view_all_posts" ON romo_system.post FOR SELECT USING ( romo_system.is_admin(auth.uid()) );
 DROP POLICY IF EXISTS admin_can_update_all_posts ON romo_system.post;
@@ -309,9 +316,15 @@ CREATE INDEX IF NOT EXISTS idx_role_key ON romo_system.role(role_key);
 -- 启用 RLS
 ALTER TABLE romo_system.role ENABLE ROW LEVEL SECURITY;
 -- 默认策略：仅返回未删除的记录
+DROP POLICY IF EXISTS select_active_roles ON romo_system.role;
 CREATE POLICY "select_active_roles" ON romo_system.role FOR SELECT USING (role_status <> '2');
--- 管理员策略：允许 admin 角色查看所有记录（包括已删除的）
-CREATE POLICY "admin_can_view_all_roles" ON romo_system.role FOR SELECT USING ( auth.jwt() ->> 'role' = 'admin' );
+-- 管理员策略：允许 admin 角色对所有记录（包括已删除的）进行查看、更新和创建
+DROP POLICY IF EXISTS admin_can_view_all_roles ON romo_system.role;
+CREATE POLICY "admin_can_view_all_roles" ON romo_system.role FOR SELECT USING ( romo_system.is_admin(auth.uid()) );
+DROP POLICY IF EXISTS admin_can_update_all_roles ON romo_system.role;
+CREATE POLICY "admin_can_update_all_roles" ON romo_system.role FOR UPDATE USING ( romo_system.is_admin(auth.uid()) );
+DROP POLICY IF EXISTS admin_can_create_all_roles ON romo_system.role;
+CREATE POLICY "admin_can_create_all_roles" ON romo_system.role FOR INSERT WITH CHECK ( romo_system.is_admin(auth.uid()) );
 
 -- =====================
 -- 用户-角色关联表 user_role
