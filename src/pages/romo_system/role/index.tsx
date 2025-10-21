@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from "react";
 import { List, useTable, useDrawerForm } from "@refinedev/antd";
-import { Table, Input, Tag, Space, Button, message, Select, Drawer, Popconfirm } from "antd";
+import { Table, Space, Button, message, Drawer, Popconfirm } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { supabaseClient } from "../../../utility";
 import { DeleteOutlined, PlusOutlined } from "@ant-design/icons";
 import { TRoleCreate } from "./create";
-import { useIsAdmin } from "@/hooks/useIsAdmin";
+import { usePermission } from "@/hooks/usePermission";
+import { renderEditableColumnWithPermission } from "@/components/permissions/renderEditableColumn";
 
 type RoleRow = {
   id: number;
@@ -23,7 +24,7 @@ const statusOptions = [
 ];
 
 export const TRoleDashboard: React.FC = () => {
-  const { isAdmin } = useIsAdmin();
+  const { hasPermission } = usePermission({ or: [{ role: "admin" }, { role: "manager" }] });
 
   const { tableProps, tableQuery } = useTable<RoleRow>({
     resource: "role",
@@ -31,6 +32,7 @@ export const TRoleDashboard: React.FC = () => {
     sorters: { initial: [{ field: "id", order: "asc" }] },
   });
 
+  // 新建 Drawer
   const {
     formProps: createFormProps,
     drawerProps: createDrawerProps,
@@ -45,7 +47,7 @@ export const TRoleDashboard: React.FC = () => {
     meta: { schema: "romo_system" },
     onMutationSuccess: () => tableQuery.refetch(),
   });
-
+  // 每次打开 Drawer 时设置默认值
   useEffect(() => {
     if (createDrawerProps.open) {
       createForm.resetFields();
@@ -53,22 +55,10 @@ export const TRoleDashboard: React.FC = () => {
     }
   }, [createDrawerProps.open]);
 
-  const [editing, setEditing] = useState<{ id: number | null; field: string | null }>({
-    id: null,
-    field: null,
-  });
+  // 编辑状态
+  const [editing, setEditing] = useState<{ id: number | null; field: keyof RoleRow | null }>({ id: null, field: null });
   const [editingValue, setEditingValue] = useState<any>(null);
-
-  const startEdit = (id: number, field: string, currentValue?: any) => {
-    setEditing({ id, field });
-    setEditingValue(currentValue ?? null);
-  };
-
-  const cancelEdit = () => {
-    setEditing({ id: null, field: null });
-    setEditingValue(null);
-  };
-
+  // 保存编辑
   const saveEdit = async (id: number) => {
     const field = editing.field;
     const value = editingValue;
@@ -87,7 +77,8 @@ export const TRoleDashboard: React.FC = () => {
       if (error) throw error;
       message.success("保存成功");
       tableQuery?.refetch?.();
-      cancelEdit();
+      setEditing({ id: null, field: null });
+      setEditingValue(null);
     } catch (err: any) {
       message.error(String(err?.message || "保存失败"));
     }
@@ -110,7 +101,7 @@ export const TRoleDashboard: React.FC = () => {
     const actions: React.ReactNode[] = [];
 
     // 删除按钮，仅管理员可见
-    if (isAdmin) {
+    if (hasPermission) {
       actions.push(
         <Popconfirm title="确定删除吗？" onConfirm={() => handleDelete(record.id)} key="delete">
           <Button danger type="link" icon={<DeleteOutlined />}>
@@ -131,86 +122,33 @@ export const TRoleDashboard: React.FC = () => {
       title: "角色名称",
       dataIndex: "role_name",
       key: "role_name",
-      render: (_: any, record: RoleRow) => {
-        const editingThis = editing.id === record.id && editing.field === "role_name";
-        return editingThis ? (
-          <Space>
-            <Input style={{ minWidth: 180 }} value={editingValue} onChange={(e) => setEditingValue(e.target.value)} />
-            <Button type="primary" onClick={() => saveEdit(record.id)}>保存</Button>
-            <Button onClick={cancelEdit}>取消</Button>
-          </Space>
-        ) : (
-          <span style={{ cursor: "pointer" }} onClick={() => startEdit(record.id, "role_name", record.role_name)}>
-            {record.role_name}
-          </span>
-        );
-      },
+      render: (_: any, record: RoleRow) => renderEditableColumnWithPermission(record, "role_name", hasPermission ?? false, { editing, editingValue, setEditing, setEditingValue, saveEdit })
     },
     {
       title: "权限标识",
       dataIndex: "role_key",
       key: "role_key",
-      render: (_: any, record: RoleRow) => {
-        const editingThis = editing.id === record.id && editing.field === "role_key";
-        return editingThis ? (
-          <Space>
-            <Input style={{ minWidth: 180 }} value={editingValue} onChange={(e) => setEditingValue(e.target.value)} />
-            <Button type="primary" onClick={() => saveEdit(record.id)}>保存</Button>
-            <Button onClick={cancelEdit}>取消</Button>
-          </Space>
-        ) : (
-          <span style={{ cursor: "pointer" }} onClick={() => startEdit(record.id, "role_key", record.role_key)}>
-            {record.role_key}
-          </span>
-        );
-      },
+      render: (_: any, record: RoleRow) => renderEditableColumnWithPermission(record, "role_key", hasPermission ?? false, { editing, editingValue, setEditing, setEditingValue, saveEdit })
     },
     {
       title: "状态",
       dataIndex: "role_status",
       key: "role_status",
-      render: (_: any, record: RoleRow) => {
-        const editingThis = editing.id === record.id && editing.field === "role_status";
-        return editingThis ? (
-          <Space>
-            <Select
-              style={{ minWidth: 120 }}
-              value={editingValue}
-              onChange={(v) => setEditingValue(v)}
-              options={statusOptions}
-            />
-            <Button type="primary" onClick={() => saveEdit(record.id)}>保存</Button>
-            <Button onClick={cancelEdit}>取消</Button>
-          </Space>
-        ) : (
-          <Tag
-            color={statusOptions.find(opt => opt.value === record.role_status)?.color}
-            style={{ cursor: "pointer" }}
-            onClick={() => startEdit(record.id, "role_status", record.role_status)}
-          >
-            {statusOptions.find(opt => opt.value === record.role_status)?.label || record.role_status}
-          </Tag>
-        );
-      },
+      render: (_: any, record: RoleRow) =>
+        renderEditableColumnWithPermission(record, "role_status", hasPermission ?? false, { editing, editingValue, setEditing, setEditingValue, saveEdit }, {
+          type: "select",
+          selectOptions: statusOptions,
+          tagMap: statusOptions.reduce((acc, cur) => {
+            acc[cur.value] = { label: cur.label, color: cur.color };
+            return acc;
+          }, {} as Record<string, { label: string; color: string }>)
+        }),
     },
     {
       title: "备注",
       dataIndex: "remark",
       key: "remark",
-      render: (_: any, record: RoleRow) => {
-        const editingThis = editing.id === record.id && editing.field === "remark";
-        return editingThis ? (
-          <Space>
-            <Input style={{ minWidth: 220 }} value={editingValue} onChange={(e) => setEditingValue(e.target.value)} />
-            <Button type="primary" onClick={() => saveEdit(record.id)}>保存</Button>
-            <Button onClick={cancelEdit}>取消</Button>
-          </Space>
-        ) : (
-          <span style={{ cursor: "pointer" }} onClick={() => startEdit(record.id, "remark", record.remark)}>
-            {record.remark ?? <span style={{ color: "#999" }}>—</span>}
-          </span>
-        );
-      },
+      render: (_: any, record: RoleRow) => renderEditableColumnWithPermission(record, "remark", hasPermission ?? false, { editing, editingValue, setEditing, setEditingValue, saveEdit })
     },
     {
       title: "创建时间",
@@ -220,19 +158,23 @@ export const TRoleDashboard: React.FC = () => {
     },
     // 仅当至少有一行操作列不为空时，才添加操作列
     ...(tableProps?.dataSource?.some(record => getActionColumn(record) !== null) ? [
-        {
-          title: "操作",
-          key: "action",
-          render: (_: any, record: RoleRow) => getActionColumn(record),
-        }, ] : []),
+      {
+        title: "操作",
+        key: "action",
+        render: (_: any, record: RoleRow) => getActionColumn(record),
+      },] : []),
   ];
 
   return (
     <List
       headerButtons={
-        <Button type="primary" icon={<PlusOutlined />} onClick={() => showCreateDrawer()}>
-          新建角色
-        </Button>
+        <>
+          {hasPermission && (
+            <Button type="primary" icon={<PlusOutlined />} onClick={() => showCreateDrawer()}>
+              新建角色
+            </Button>
+          )}
+        </>
       }
     >
       <Table

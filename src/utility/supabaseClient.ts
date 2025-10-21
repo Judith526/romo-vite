@@ -17,7 +17,7 @@ export const supabaseClient = createClient(SUPABASE_URL, SUPABASE_KEY, {
 
 
 /**
- * 返回当前用户拥有的 role_key 列表（从 romo_system.user_role -> romo_system.role 联查）
+ * 返回当前用户拥有的 role_key 列表（从 romo_system.users_role -> romo_system.role 联查）
  */
 export async function getUserRoles(): Promise<string[]> {
   try {
@@ -27,13 +27,13 @@ export async function getUserRoles(): Promise<string[]> {
     const user = userData?.user;
     if (!user) return [];
 
-    // 2. 从 user_role 联查 role 的 role_key
+    // 2. 从 users_role 联查 role 的 role_key
     // 我们用 alias: role:role_id(role_key) ，因此每行的形状类似 { role: { role_key: "admin" } }
     const { data, error } = await supabaseClient
       .schema("romo_system")
-      .from("user_role")
+      .from("users_role")
       .select("role(role_key)")
-      .eq("user_id", user.id);
+      .eq("users_id", user.id);
 
     if (error) throw error;
     if (!data || !Array.isArray(data)) return [];

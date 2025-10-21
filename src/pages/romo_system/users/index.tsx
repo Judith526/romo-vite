@@ -11,7 +11,7 @@ type UserRow = {
   email?: string | null;
   phone?: string | null;
   gender?: '0' | '1' | '2';            // 用户性别（0男 1女 2未知）
-  user_status?: '0' | '1' | '2';       // 状态（0正常 1停用 2删除）
+  users_status?: '0' | '1' | '2';       // 状态（0正常 1停用 2删除）
   remark?: string | null;
   created_at?: string | null;
 };
@@ -19,16 +19,6 @@ type UserRow = {
 type OptionItem = { value: number; label: string };
 
 export const TUserDashboard: React.FC = () => {
-  // 下拉选项
-  const [departments, setDepartments] = useState<OptionItem[]>([]);
-  const [posts, setPosts] = useState<OptionItem[]>([]);
-  const [roles, setRoles] = useState<OptionItem[]>([]);
-
-  // 用户关联缓存
-  const [assocCache, setAssocCache] = useState<Record<string, {
-    dept_ids: number[]; post_ids: number[]; role_ids: number[];
-  }>>({});
-
   // 编辑状态
   const [editing, setEditing] = useState<{ userId: string | null; field: string | null }>({ userId: null, field: null, });
   const [editingValue, setEditingValue] = useState<any>(null);
@@ -38,37 +28,41 @@ export const TUserDashboard: React.FC = () => {
 
   // 动态 select 语句
   function getSelect() {
-    const hasDept = filters.some(f => f.field === "user_dept.dept_id" && f.value?.length);
-    const hasPost = filters.some(f => f.field === "user_post.post_id" && f.value?.length);
-    const hasRole = filters.some(f => f.field === "user_role.role_id" && f.value?.length);
+    const hasDept = filters.some(f => f.field === "users_depts.depts_id" && f.value?.length);
+    const hasPost = filters.some(f => f.field === "users_post.post_id" && f.value?.length);
+    const hasRole = filters.some(f => f.field === "users_role.role_id" && f.value?.length);
 
     return [
       "*",
       "gender",
-      "user_status",
-      hasDept ? "user_dept!inner(dept_id)" : "user_dept(dept_id)",
-      hasPost ? "user_post!inner(post_id)" : "user_post(post_id)",
-      hasRole ? "user_role!inner(role_id)" : "user_role(role_id)"
+      "users_status",
+      hasDept ? "users_depts!inner(depts_id)" : "users_depts(depts_id)",
+      hasPost ? "users_post!inner(post_id)" : "users_post(post_id)",
+      hasRole ? "users_role!inner(role_id)" : "users_role(role_id)"
     ].join(", ");
   }
 
   const { tableProps, tableQuery, setFilters: setTableFilters } = useTable<any>({
-    resource: "user",
+    resource: "users",
     meta: { schema: "romo_system", select: getSelect() },
     sorters: { initial: [{ field: "created_at", order: "asc" }] },
     syncWithLocation: false,
   });
 
+  // 下拉选项
+  const [departments, setDepartments] = useState<OptionItem[]>([]);
+  const [posts, setPosts] = useState<OptionItem[]>([]);
+  const [roles, setRoles] = useState<OptionItem[]>([]);
   // 加载下拉选项
   useEffect(() => {
     const loadOptions = async () => {
       const [d1, d2, d3] = await Promise.all([
-        supabaseClient.schema("romo_system").from("dept").select("id,dept_name").order("dept_name").then(r => r.data || []),
+        supabaseClient.schema("romo_system").from("depts").select("id,depts_name").order("depts_name").then(r => r.data || []),
         supabaseClient.schema("romo_system").from("post").select("id,post_name").order("post_name").then(r => r.data || []),
         supabaseClient.schema("romo_system").from("role").select("id,role_name").order("role_name").then(r => r.data || [])
       ]);
 
-      setDepartments(d1.map(r => ({ value: r.id, label: r.dept_name })));
+      setDepartments(d1.map(r => ({ value: r.id, label: r.depts_name })));
       setPosts(d2.map(r => ({ value: r.id, label: r.post_name })));
       setRoles(d3.map(r => ({ value: r.id, label: r.role_name })));
     };
@@ -76,6 +70,8 @@ export const TUserDashboard: React.FC = () => {
     loadOptions().catch(console.error);
   }, []);
 
+  // 用户关联缓存
+  const [assocCache, setAssocCache] = useState<Record<string, { depts_ids: number[]; post_ids: number[]; role_ids: number[]; }>>({});
   // 关联缓存 加载当前页面用户关联数据
   useEffect(() => {
     const rows = tableProps?.dataSource ?? [];
@@ -86,19 +82,19 @@ export const TUserDashboard: React.FC = () => {
 
     const loadAssoc = async () => {
       const [ud, up, ur] = await Promise.all([
-        supabaseClient.schema("romo_system").from("user_dept").select("user_id,dept_id").in("user_id", userIds).then(r => r.data || []),
-        supabaseClient.schema("romo_system").from("user_post").select("user_id,post_id").in("user_id", userIds).then(r => r.data || []),
-        supabaseClient.schema("romo_system").from("user_role").select("user_id,role_id").in("user_id", userIds).then(r => r.data || []),
+        supabaseClient.schema("romo_system").from("users_depts").select("users_id,depts_id").in("users_id", userIds).then(r => r.data || []),
+        supabaseClient.schema("romo_system").from("users_post").select("users_id,post_id").in("users_id", userIds).then(r => r.data || []),
+        supabaseClient.schema("romo_system").from("users_role").select("users_id,role_id").in("users_id", userIds).then(r => r.data || []),
       ]);
 
       const newCache: Record<string, any> = {};
-      userIds.forEach(id => newCache[id] = { dept_ids: [], post_ids: [], role_ids: [] });
+      userIds.forEach(id => newCache[id] = { depts_ids: [], post_ids: [], role_ids: [] });
 
       const fillCache = (arr: any[], key: keyof typeof newCache[string], prop: string) => arr.forEach(item => {
-        if (newCache[item.user_id]) newCache[item.user_id][key].push(item[prop]);
+        if (newCache[item.users_id]) newCache[item.users_id][key].push(item[prop]);
       });
 
-      fillCache(ud, "dept_ids", "dept_id");
+      fillCache(ud, "depts_ids", "depts_id");
       fillCache(up, "post_ids", "post_id");
       fillCache(ur, "role_ids", "role_id");
 
@@ -111,15 +107,15 @@ export const TUserDashboard: React.FC = () => {
   // 启动编辑
   const startEdit = async (userId: string, field: string, currentValue?: any) => {
     setEditing({ userId, field });
-    if (field === "dept_ids" || field === "post_ids" || field === "role_ids") {
+    if (field === "depts_ids" || field === "post_ids" || field === "role_ids") {
       const cached = assocCache[userId];
       if (cached) {
-        setEditingValue(cached[field as "dept_ids" | "post_ids" | "role_ids"] || []);
+        setEditingValue(cached[field as "depts_ids" | "post_ids" | "role_ids"] || []);
         return;
       }
-      const tblMap: Record<string, string> = { dept_ids: "user_dept", post_ids: "user_post", role_ids: "user_role" };
-      const colMap: Record<string, string> = { dept_ids: "dept_id", post_ids: "post_id", role_ids: "role_id" };
-      const { data } = await supabaseClient.schema("romo_system").from(tblMap[field]).select(colMap[field]).eq("user_id", userId);
+      const tblMap: Record<string, string> = { depts_ids: "users_depts", post_ids: "users_post", role_ids: "users_role" };
+      const colMap: Record<string, string> = { depts_ids: "depts_id", post_ids: "post_id", role_ids: "role_id" };
+      const { data } = await supabaseClient.schema("romo_system").from(tblMap[field]).select(colMap[field]).eq("users_id", userId);
       setEditingValue((data || []).map((r: any) => r[colMap[field]]));
     } else {
       setEditingValue(currentValue ?? null);
@@ -138,14 +134,14 @@ export const TUserDashboard: React.FC = () => {
     if (!userId || !field) { message.error("无效的编辑上下文"); return; }
 
     try {
-      if (field === "dept_ids" || field === "post_ids" || field === "role_ids") {
-        const tblMap: Record<string, string> = { dept_ids: "user_dept", post_ids: "user_post", role_ids: "user_role" };
-        const colMap: Record<string, string> = { dept_ids: "dept_id", post_ids: "post_id", role_ids: "role_id" };
+      if (field === "depts_ids" || field === "post_ids" || field === "role_ids") {
+        const tblMap: Record<string, string> = { depts_ids: "users_depts", post_ids: "users_post", role_ids: "users_role" };
+        const colMap: Record<string, string> = { depts_ids: "depts_id", post_ids: "post_id", role_ids: "role_id" };
 
-        await supabaseClient.schema("romo_system").from(tblMap[field]).delete().eq("user_id", userId);
+        await supabaseClient.schema("romo_system").from(tblMap[field]).delete().eq("users_id", userId);
         if (Array.isArray(value) && value.length > 0) {
           const rows = (value as number[]).map((id) => ({
-            user_id: userId,
+            users_id: userId,
             [colMap[field]]: id,
             del_flag: "0",
             created_at: new Date().toISOString(),
@@ -155,24 +151,24 @@ export const TUserDashboard: React.FC = () => {
         }
         setAssocCache((prev) => ({
           ...prev,
-          [userId]: { ...(prev[userId] || { dept_ids: [], post_ids: [], role_ids: [] }), [field]: value || [] }
+          [userId]: { ...(prev[userId] || { depts_ids: [], post_ids: [], role_ids: [] }), [field]: value || [] }
         }));
-        message.success(field === "dept_ids" ? "部门保存成功" : field === "post_ids" ? "岗位保存成功" : "角色保存成功");
+        message.success(field === "depts_ids" ? "部门保存成功" : field === "post_ids" ? "岗位保存成功" : "角色保存成功");
       } else {
         // 标量字段
         const updates: any = { updated_at: new Date().toISOString() };
         const fieldMap: Record<string, string> = {
-          user_nickname: "nickname",
-          user_email: "email",
-          user_phone: "phone",
-          user_gender: "gender",
-          user_status: "user_status",
+          users_nickname: "nickname",
+          users_email: "email",
+          users_phone: "phone",
+          users_gender: "gender",
+          users_status: "users_status",
           remark: "remark",
         };
         const dbField = fieldMap[field] || field;
         updates[dbField] = value;
 
-        const { error } = await supabaseClient.schema("romo_system").from("user").update(updates).eq("id", userId);
+        const { error } = await supabaseClient.schema("romo_system").from("users").update(updates).eq("id", userId);
         if (error) throw error;
         message.success("保存成功");
       }
@@ -185,10 +181,10 @@ export const TUserDashboard: React.FC = () => {
   };
 
   // 渲染 id 数组为标签
-  const renderAssocTags = (userId: string, type: "dept" | "post" | "role") => {
+  const renderAssocTags = (userId: string, type: "depts" | "post" | "role") => {
     const cache = assocCache[userId];
-    const ids = cache ? (type === "dept" ? cache.dept_ids : type === "post" ? cache.post_ids : cache.role_ids) : [];
-    const options = type === "dept" ? departments : type === "post" ? posts : roles;
+    const ids = cache ? (type === "depts" ? cache.depts_ids : type === "post" ? cache.post_ids : cache.role_ids) : [];
+    const options = type === "depts" ? departments : type === "post" ? posts : roles;
     if (!ids || ids.length === 0) return <span style={{ color: "#999" }}>—</span>;
     return (
       <>
@@ -204,16 +200,16 @@ export const TUserDashboard: React.FC = () => {
   const handleTableChange: TableProps<UserRow>["onChange"] = (_pagination, tableFilters, _sorter) => {
     const newFilters: any[] = [
       { field: "gender", operator: "in", value: tableFilters.gender },
-      { field: "user_status", operator: "in", value: tableFilters.user_status }
+      { field: "users_status", operator: "in", value: tableFilters.users_status }
     ];
-    if (tableFilters.dept_ids && tableFilters.dept_ids.length > 0) {
-      newFilters.push({ field: "user_dept.dept_id", operator: "in", value: tableFilters.dept_ids });
+    if (tableFilters.depts_ids && tableFilters.depts_ids.length > 0) {
+      newFilters.push({ field: "users_depts.depts_id", operator: "in", value: tableFilters.depts_ids });
     }
     if (tableFilters.post_ids && tableFilters.post_ids.length > 0) {
-      newFilters.push({ field: "user_post.post_id", operator: "in", value: tableFilters.post_ids });
+      newFilters.push({ field: "users_post.post_id", operator: "in", value: tableFilters.post_ids });
     }
     if (tableFilters.role_ids && tableFilters.role_ids.length > 0) {
-      newFilters.push({ field: "user_role.role_id", operator: "in", value: tableFilters.role_ids });
+      newFilters.push({ field: "users_role.role_id", operator: "in", value: tableFilters.role_ids });
     }
     setFilters(newFilters);
     setTableFilters(newFilters);
@@ -225,7 +221,7 @@ export const TUserDashboard: React.FC = () => {
       dataIndex: "nickname",
       key: "nickname",
       render: (_: any, record) => {
-        const editingThis = editing.userId === record.id && editing.field === "user_nickname";
+        const editingThis = editing.userId === record.id && editing.field === "users_nickname";
         return editingThis ? (
           <Space>
             <Input value={editingValue} onChange={e => setEditingValue(e.target.value)} />
@@ -233,7 +229,7 @@ export const TUserDashboard: React.FC = () => {
             <Button onClick={cancelEdit}>取消</Button>
           </Space>
         ) : (
-          <span style={{ cursor: "pointer" }} onClick={() => startEdit(record.id, "user_nickname", record.nickname)}>
+          <span style={{ cursor: "pointer" }} onClick={() => startEdit(record.id, "users_nickname", record.nickname)}>
             {record.nickname ?? <span style={{ color: "#999" }}>（未设置）</span>}
           </span>
         );
@@ -244,7 +240,7 @@ export const TUserDashboard: React.FC = () => {
       dataIndex: "email",
       key: "email",
       render: (_: any, record) => {
-        const editingThis = editing.userId === record.id && editing.field === "user_email";
+        const editingThis = editing.userId === record.id && editing.field === "users_email";
         return editingThis ? (
           <Space>
             <Input value={editingValue} onChange={e => setEditingValue(e.target.value)} />
@@ -252,7 +248,7 @@ export const TUserDashboard: React.FC = () => {
             <Button onClick={cancelEdit}>取消</Button>
           </Space>
         ) : (
-          <span style={{ cursor: "pointer" }} onClick={() => startEdit(record.id, "user_email", record.email)}>
+          <span style={{ cursor: "pointer" }} onClick={() => startEdit(record.id, "users_email", record.email)}>
             {record.email ?? <span style={{ color: "#999" }}>—</span>}
           </span>
         );
@@ -263,7 +259,7 @@ export const TUserDashboard: React.FC = () => {
       dataIndex: "phone",
       key: "phone",
       render: (_: any, record) => {
-        const editingThis = editing.userId === record.id && editing.field === "user_phone";
+        const editingThis = editing.userId === record.id && editing.field === "users_phone";
         return editingThis ? (
           <Space>
             <Input value={editingValue} onChange={e => setEditingValue(e.target.value)} />
@@ -271,7 +267,7 @@ export const TUserDashboard: React.FC = () => {
             <Button onClick={cancelEdit}>取消</Button>
           </Space>
         ) : (
-          <span style={{ cursor: "pointer" }} onClick={() => startEdit(record.id, "user_phone", record.phone)}>
+          <span style={{ cursor: "pointer" }} onClick={() => startEdit(record.id, "users_phone", record.phone)}>
             {record.phone ?? <span style={{ color: "#999" }}>—</span>}
           </span>
         );
@@ -288,7 +284,7 @@ export const TUserDashboard: React.FC = () => {
       ],
       filteredValue: filters.find(f => f.field === "gender")?.value || null,
       render: (_: any, record) => {
-        const editingThis = editing.userId === record.id && editing.field === "user_gender";
+        const editingThis = editing.userId === record.id && editing.field === "users_gender";
         const map = { "0": "男", "1": "女", "2": "未知" };
         return editingThis ? (
           <Space>
@@ -299,7 +295,7 @@ export const TUserDashboard: React.FC = () => {
             <Button onClick={cancelEdit}>取消</Button>
           </Space>
         ) : (
-          <span style={{ cursor: "pointer" }} onClick={() => startEdit(record.id, "user_gender", record.gender)}>
+          <span style={{ cursor: "pointer" }} onClick={() => startEdit(record.id, "users_gender", record.gender)}>
             {map[record.gender ?? "2"]}
           </span>
         );
@@ -307,16 +303,16 @@ export const TUserDashboard: React.FC = () => {
     },
     {
       title: "状态",
-      // dataIndex: "user_status",
-      key: "user_status",
+      // dataIndex: "users_status",
+      key: "users_status",
       filters: [
         { text: "正常", value: "0" },
         { text: "停用", value: "1" },
         { text: "删除", value: "2" },
       ],
-      filteredValue: filters.find(f => f.field === "user_status")?.value || null,
+      filteredValue: filters.find(f => f.field === "users_status")?.value || null,
       render: (_: any, record) => {
-        const editingThis = editing.userId === record.id && editing.field === "user_status";
+        const editingThis = editing.userId === record.id && editing.field === "users_status";
         const map: Record<string, { text: string; color: string }> = {
           "0": { text: "正常", color: "green" },
           "1": { text: "停用", color: "orange" },
@@ -331,21 +327,21 @@ export const TUserDashboard: React.FC = () => {
             <Button onClick={cancelEdit}>取消</Button>
           </Space>
         ) : (
-          <Tag color={map[record.user_status ?? "0"].color} style={{ cursor: "pointer" }}
-            onClick={() => startEdit(record.id, "user_status", record.user_status)}>
-            {map[record.user_status ?? "0"].text}
+          <Tag color={map[record.users_status ?? "0"].color} style={{ cursor: "pointer" }}
+            onClick={() => startEdit(record.id, "users_status", record.users_status)}>
+            {map[record.users_status ?? "0"].text}
           </Tag>
         );
       },
     },
     {
       title: "部门",
-      // dataIndex: "dept_ids", // 不绑定 dataIndex 避免自动生成 REST 查询
-      key: "dept_ids",
+      // dataIndex: "depts_ids", // 不绑定 dataIndex 避免自动生成 REST 查询
+      key: "depts_ids",
       filters: departments.map(d => ({ text: d.label, value: d.value })),
-      filteredValue: filters.find(f => f.field === "user_dept.dept_id")?.value || null,
+      filteredValue: filters.find(f => f.field === "users_depts.depts_id")?.value || null,
       render: (_: any, record) => {
-        const editingThis = editing.userId === record.id && editing.field === "dept_ids";
+        const editingThis = editing.userId === record.id && editing.field === "depts_ids";
         if (editingThis) {
           return (
             <Space>
@@ -355,7 +351,7 @@ export const TUserDashboard: React.FC = () => {
             </Space>
           );
         }
-        return <div style={{ cursor: "pointer" }} onClick={() => startEdit(record.id, "dept_ids")}>{renderAssocTags(record.id, "dept")}</div>;
+        return <div style={{ cursor: "pointer" }} onClick={() => startEdit(record.id, "depts_ids")}>{renderAssocTags(record.id, "depts")}</div>;
       },
     },
     {
@@ -363,7 +359,7 @@ export const TUserDashboard: React.FC = () => {
       // dataIndex: "post_ids",
       key: "post_ids",
       filters: posts.map(p => ({ text: p.label, value: p.value })),
-      filteredValue: filters.find(f => f.field === "user_post.post_id")?.value || null,
+      filteredValue: filters.find(f => f.field === "users_post.post_id")?.value || null,
       render: (_: any, record) => {
         const editingThis = editing.userId === record.id && editing.field === "post_ids";
         if (editingThis) {
@@ -383,7 +379,7 @@ export const TUserDashboard: React.FC = () => {
       // dataIndex: "role_ids",
       key: "role_ids",
       filters: roles.map(r => ({ text: r.label, value: r.value })),
-      filteredValue: filters.find(f => f.field === "user_role.role_id")?.value || null,
+      filteredValue: filters.find(f => f.field === "users_role.role_id")?.value || null,
       render: (_: any, record) => {
         const editingThis = editing.userId === record.id && editing.field === "role_ids";
         if (editingThis) {

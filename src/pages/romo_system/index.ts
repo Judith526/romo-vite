@@ -1,4 +1,4 @@
-export * from "./user";
-export * from "./dept";
+export * from "./users";
+export * from "./depts";
 export * from "./role";
 export * from "./post";

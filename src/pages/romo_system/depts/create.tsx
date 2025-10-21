@@ -14,12 +14,12 @@ export const TDeptCreate: React.FC<{
 }> = ({ formProps, saveButtonProps }) => {
     // 获取父部门选项
     const { selectProps } = useSelect({
-        resource: "dept",
-        optionLabel: "dept_name",
+        resource: "depts",
+        optionLabel: "depts_name",
         optionValue: "id",
         meta: {
             schema: "romo_system",
-            fields: ["id", "dept_name", "parent_id"],
+            fields: ["id", "depts_name", "parent_id"],
         },
     });
 
@@ -52,7 +52,7 @@ export const TDeptCreate: React.FC<{
         <Form {...formProps} layout="vertical">
             <Form.Item
                 label="部门名称"
-                name="dept_name"
+                name="depts_name"
                 rules={[{ required: true, message: "请输入部门名称" }]}
             >
                 <Input placeholder="请输入部门名称" />
@@ -67,7 +67,7 @@ export const TDeptCreate: React.FC<{
             </Form.Item>
             <Form.Item
                 label="状态"
-                name="dept_status"
+                name="depts_status"
                 rules={[{ required: true, message: "请选择状态" }]}
             >
                 <Select options={statusOptions} placeholder="请选择状态" />

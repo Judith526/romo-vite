@@ -17,7 +17,7 @@ const statusTextMap: Record<string, string> = { "0": "正常", "1": "停用", "2
 export const TDeptDashboard: React.FC = () => {
     // 部门列表
     const { result: deptResult, query: deptQuery } = useList({
-        resource: "dept",
+        resource: "depts",
         pagination: { mode: "off" },
         meta: { schema: "romo_system" },
     });
@@ -25,7 +25,7 @@ export const TDeptDashboard: React.FC = () => {
 
     // 用户-部门关联表
     const { result: userDeptResult } = useList({
-        resource: "user_dept",
+        resource: "users_depts",
         pagination: { mode: "off" },
         meta: { schema: "romo_system" },
     });
@@ -33,7 +33,7 @@ export const TDeptDashboard: React.FC = () => {
 
     // 用户表
     const { result: userResult } = useList({
-        resource: "user",
+        resource: "users",
         pagination: { mode: "off" },
         meta: { schema: "romo_system" },
     });
@@ -51,27 +51,27 @@ export const TDeptDashboard: React.FC = () => {
         saveButtonProps: createSaveButtonProps,
         form: createForm,
     } = useDrawerForm({
-        resource: "dept",
+        resource: "depts",
         action: "create",
         redirect: false,
         onMutationSuccess: () => deptQuery.refetch(),
-        defaultFormValues: { dept_status: "0" },
+        defaultFormValues: { depts_status: "0" },
         meta: { schema: "romo_system" },
     });
 
     useEffect(() => {
         if (createDrawerProps.open) {
             createForm.resetFields();
-            createForm.setFieldsValue({ dept_status: "0" });
+            createForm.setFieldsValue({ depts_status: "0" });
         }
     }, [createDrawerProps.open]);
 
-    // ✅ 统计每个部门的成员数量（用 dept_id 匹配）
+    // ✅ 统计每个部门的成员数量（用 depts_id 匹配）
     const deptMemberCount = useMemo(() => {
         const count: Record<number, number> = {};
         userDeptList.forEach((item: any) => {
             if (item.del_flag === "0") {
-                count[item.dept_id] = (count[item.dept_id] || 0) + 1;
+                count[item.depts_id] = (count[item.depts_id] || 0) + 1;
             }
         });
         return count;
@@ -88,9 +88,9 @@ export const TDeptDashboard: React.FC = () => {
                 key: item.id,
                 title: (
                     <span style={{ fontWeight: 500 }}>
-                        {item.dept_name}
-                        <Tag color={statusColorMap[item.dept_status]} style={{ marginLeft: 8 }}>
-                            {statusTextMap[item.dept_status]}
+                        {item.depts_name}
+                        <Tag color={statusColorMap[item.depts_status]} style={{ marginLeft: 8 }}>
+                            {statusTextMap[item.depts_status]}
                         </Tag>
                         {deptMemberCount[item.id] > 0 && (
                             <a
@@ -124,9 +124,9 @@ export const TDeptDashboard: React.FC = () => {
         const node = info.node;
         setSelectedDept(node);
         form.setFieldsValue({
-            dept_name: node.dept_name,
+            depts_name: node.depts_name,
             parent_id: node.parent_id,
-            dept_status: node.dept_status,
+            depts_status: node.depts_status,
         });
     };
 
@@ -135,7 +135,7 @@ export const TDeptDashboard: React.FC = () => {
         if (!selectedDept) return;
         mutate(
             {
-                resource: "dept",
+                resource: "depts",
                 id: selectedDept.id,
                 values,
                 meta: { schema: "romo_system" },
@@ -165,24 +165,24 @@ export const TDeptDashboard: React.FC = () => {
 
     // 父部门下拉选项（排除自己及所有子孙节点）
     const parentOptions = useMemo(() => {
-        if (!selectedDept?.id) return deptList.map(item => ({ value: Number(item.id), label: item.dept_name }));
+        if (!selectedDept?.id) return deptList.map(item => ({ value: Number(item.id), label: item.depts_name }));
         const descendants = getDescendantIds(deptList, selectedDept.id);
         return deptList
             .filter(item => item.id !== undefined && Number(item.id) !== selectedDept.id && !descendants.includes(Number(item.id)))
-            .map(item => ({ value: Number(item.id), label: item.dept_name }));
+            .map(item => ({ value: Number(item.id), label: item.depts_name }));
     }, [deptList, selectedDept]);
 
-    // ✅ 当前 Drawer 展示的成员 user_id 列表
+    // ✅ 当前 Drawer 展示的成员 users_id 列表
     const memberUserIds = useMemo(() => {
         if (!memberDrawerDeptId) return [];
         return userDeptList
-            .filter(item => item.dept_id === memberDrawerDeptId && item.del_flag === "0")
-            .map(item => item.user_id);
+            .filter(item => item.depts_id === memberDrawerDeptId && item.del_flag === "0")
+            .map(item => item.users_id);
     }, [memberDrawerDeptId, userDeptList]);
 
     // 查询这些成员详情
     const { result: memberUsersResult, query: memberUsersQuery } = useMany({
-        resource: "user",
+        resource: "users",
         ids: memberUserIds,
         queryOptions: { enabled: memberUserIds.length > 0 },
         meta: { schema: "romo_system" },
@@ -220,11 +220,11 @@ export const TDeptDashboard: React.FC = () => {
             {/* 编辑部门 */}
             <Card title="编辑部门" style={{ flex: 1 }}>
                 <Form form={form} onFinish={onFinish} layout="vertical">
-                    <Form.Item label="部门名称" name="dept_name" rules={[{ required: true }]}><Input /></Form.Item>
+                    <Form.Item label="部门名称" name="depts_name" rules={[{ required: true }]}><Input /></Form.Item>
                     <Form.Item label="父部门" name="parent_id">
                         <Select options={[{ value: 0, label: "无" }, ...parentOptions]} allowClear />
                     </Form.Item>
-                    <Form.Item label="状态" name="dept_status" rules={[{ required: true }]}><Select options={statusOptions} /></Form.Item>
+                    <Form.Item label="状态" name="depts_status" rules={[{ required: true }]}><Select options={statusOptions} /></Form.Item>
                     <Button type="primary" htmlType="submit" disabled={!selectedDept}>保存</Button>
                 </Form>
             </Card>
